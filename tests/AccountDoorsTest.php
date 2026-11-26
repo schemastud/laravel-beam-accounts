@@ -167,3 +167,37 @@ it('answers a closed door as not found, never a 500', function () {
 
     $this->post('door-probe')->assertNotFound();
 });
+
+/*
+ * launch 289: a host reserves an address for the service door (`beam.accounts.doors.service_addresses`). Every other
+ * door refuses it, so no registration, OAuth sign-up, invitation or operator can take the service identity's address.
+ */
+it('refuses a service-reserved address on every door but the service door', function (Door $door) {
+    config([
+        'beam.accounts.doors.registration' => 'open',
+        'beam.accounts.doors.oauth' => ['providers' => ['google'], 'create' => 'domains', 'domains' => ['acme.test']],
+        'beam.accounts.doors.operator' => true,
+        'beam.accounts.doors.service_addresses' => ['sync@acme.test'],
+    ]);
+
+    $admission = doors()->admit($door, ' SYNC@Acme.test ');
+
+    expect($admission->admitted)->toBeFalse()
+        ->and($admission->reason)->toContain('reserved');
+})->with([[Door::Register], [Door::OAuth], [Door::Invite], [Door::Operator]]);
+
+it('admits a service-reserved address through the service door, and creates it there only', function () {
+    config(['beam.accounts.doors.operator' => true, 'beam.accounts.doors.service_addresses' => ['sync@acme.test']]);
+
+    expect(doors()->admit(Door::Service, 'sync@acme.test')->admitted)->toBeTrue()
+        ->and(fn () => doors()->create(Door::Operator, newUser('sync@acme.test')))->toThrow(DoorClosed::class)
+        ->and(User::where('email', 'sync@acme.test')->exists())->toBeFalse()
+        ->and(doors()->create(Door::Service, newUser('sync@acme.test'))->email)->toBe('sync@acme.test');
+});
+
+it('reserves nothing by default, so an operator may still create any address', function () {
+    config(['beam.accounts.doors' => (require __DIR__.'/../config/beam/accounts.php')['doors']]);
+
+    expect(config('beam.accounts.doors.service_addresses'))->toBe([])
+        ->and(doors()->admit(Door::Operator, 'sync@acme.test')->admitted)->toBeTrue();
+});
