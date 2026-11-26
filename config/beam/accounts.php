@@ -89,6 +89,9 @@ return [
             'sign_in' => null,
         ],
         'operator' => true,
+        // Addresses reserved for the service door (launch 289): a machine identity a host provisions through
+        // Door::Service. Every other door refuses them, so no person registers, signs up or is invited as one.
+        'service_addresses' => [],
     ],
 
     // Where the reset-link email points, carrying the broker token + email in the query string. A host that resets

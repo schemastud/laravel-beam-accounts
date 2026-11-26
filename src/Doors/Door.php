@@ -17,6 +17,6 @@ enum Door: string
     /** An operator creating a user. Open while `beam.accounts.doors.operator` is true. */
     case Operator = 'operator';
 
-    /** A machine/service user a package provisions for itself. Always admitted; never a person. */
+    /** A machine/service user a package provisions for itself. Always admitted; never a person. The only door that admits an address a host reserved for it (`beam.accounts.doors.service_addresses`). */
     case Service = 'service';
 }

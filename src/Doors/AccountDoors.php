@@ -47,6 +47,10 @@ final class AccountDoors
     /** Whether `$door` admits `$email` (an invitation claim also names its token). */
     public function admit(Door $door, string $email, ?string $invitationToken = null): Admission
     {
+        if ($door !== Door::Service && $this->reservedForService($email)) {
+            return Admission::refuse('this address is reserved for the host\'s service door.');
+        }
+
         $policy = $this->policy();
 
         return match ($door) {
@@ -110,6 +114,18 @@ final class AccountDoors
         $without = array_values(array_filter($features, fn ($feature) => $feature !== Features::registration()));
 
         return $this->policy()->registration === 'open' ? [...$without, Features::registration()] : $without;
+    }
+
+    /**
+     * Whether a host reserved `$email` for {@see Door::Service} (`beam.accounts.doors.service_addresses`, launch 289): a
+     * service identity's address that no person may take through another door. Compared trimmed and case-insensitively.
+     */
+    public function reservedForService(string $email): bool
+    {
+        $normalized = strtolower(trim($email));
+        $reserved = array_map(fn ($address) => strtolower(trim((string) $address)), (array) config('beam.accounts.doors.service_addresses', []));
+
+        return $normalized !== '' && in_array($normalized, $reserved, true);
     }
 
     private function admitOAuth(AccountDoorsData $policy, string $email): Admission
