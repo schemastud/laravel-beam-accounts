@@ -4,12 +4,14 @@ namespace Splicewire\Beam\Accounts\Concerns;
 
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
+use Laravel\Passkeys\Passkeys;
 use Rushing\PermissionCascade\Authorization\DecisionNames;
 use Rushing\PermissionCascade\Contracts\EntitlementResolver;
 use Rushing\PermissionCascade\Support\CascadePolicyRegistrar;
 use Rushing\Popcorn\Concerns\Chained;
 use Splicewire\Beam\Accounts\Authorization\InvitationPolicy;
 use Splicewire\Beam\Accounts\Authorization\MembershipPolicy;
+use Splicewire\Beam\Accounts\Authorization\PasskeyPolicy;
 use Splicewire\Beam\Accounts\Authorization\TeamMemberDecisions;
 use Splicewire\Beam\Accounts\Authorization\TokenPolicy;
 use Splicewire\Beam\Accounts\Authorization\UserPolicy;
@@ -117,6 +119,17 @@ trait WiresAuthorization
 
             if (Gate::getPolicyFor($tokenModel) === null) {
                 Gate::policy($tokenModel, TokenPolicy::class);
+            }
+        });
+
+        // The passkey-management gate ({@see PasskeyPolicy}): the controller's own-credential rule, declared as an
+        // ability (launch 296, APP-08b). Registered against the CONFIGURED passkey model after the host has booted (a
+        // host sets it with `Passkeys::usePasskeyModel()`), and only when the host has bound no policy of its own.
+        $this->app->booted(function (): void {
+            $passkeyModel = Passkeys::passkeyModel();
+
+            if (Gate::getPolicyFor($passkeyModel) === null) {
+                Gate::policy($passkeyModel, PasskeyPolicy::class);
             }
         });
 

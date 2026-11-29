@@ -78,7 +78,6 @@ class LocalizationWireTest extends TestCase
     {
         $this->message($this->postJson('/loc22/login', ['email' => 'absent@example.test', 'password' => 'wrong']), 401, 'Unauthorized.', 'unauthorized');
         $this->message($this->postJson('/loc22/passkey-login', ['handle' => 'expired', 'credential' => ['id' => 'unused']]), 401, 'This passkey challenge has expired. Please try again.', 'passkey_challenge_expired');
-        $this->message($this->postJson('/loc22/passkey-store', ['handle' => 'expired', 'name' => 'Key', 'credential' => ['id' => 'unused']]), 400, 'This passkey challenge has expired. Please try again.', 'passkey_challenge_expired');
 
         $store = \Mockery::mock(\Splicewire\Beam\Accounts\Passkeys\PasskeyChallengeStore::class);
         $store->shouldReceive('pull')->andReturn(\Webauthn\PublicKeyCredentialRequestOptions::create(challenge: 'challenge-bytes'));
@@ -115,6 +114,10 @@ class LocalizationWireTest extends TestCase
         Membership::create(['team_id' => $team->id, 'user_id' => $owner->id, 'role' => Role::Owner->value]);
         $owner->switchTeam($team);
         $this->actingAs($owner->fresh());
+
+        // Passkey registration is a signed-in write (the host mounts it inside its authenticated group, and store asks
+        // PasskeyPolicy::create before the challenge), so its expired-challenge 400 is recorded as the owner.
+        $this->message($this->postJson('/loc22/passkey-store', ['handle' => 'expired', 'name' => 'Key', 'credential' => ['id' => 'unused']]), 400, 'This passkey challenge has expired. Please try again.', 'passkey_challenge_expired');
 
         $root = '/beam/accounts';
         $this->message($this->postJson("$root/tokens/missing/renew", []), 404, 'Token not found', 'token_not_found');

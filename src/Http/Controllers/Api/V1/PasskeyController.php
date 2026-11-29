@@ -3,10 +3,13 @@
 namespace Splicewire\Beam\Accounts\Http\Controllers\Api\V1;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Passkeys\Passkey;
+use Laravel\Passkeys\Passkeys;
 use Laravel\Passkeys\Support\WebAuthn;
 use Rushing\LaravelDataSchemasScribe\Attributes\RequestFromData;
 use Rushing\PermissionCascade\Authorization\CredentialScopeGate;
+use Splicewire\Beam\Accounts\Authorization\PasskeyPolicy;
 use Splicewire\Beam\Accounts\Data\PasskeyRegisterInputData;
 use Splicewire\Beam\Accounts\Data\PasskeyRenameInputData;
 use Splicewire\Beam\Accounts\Localization\AccountError;
@@ -44,6 +47,7 @@ class PasskeyController extends Controller
     public function registrationOptions(Request $request, PasskeyChallengeStore $store, PasskeyAuthenticator $authenticator): ResponseBody
     {
         self::authorizeScope($request, 'create');
+        Gate::authorize('create', Passkeys::passkeyModel());
         $options = $authenticator->registrationOptions($request->user());
         $handle = $store->put($options, PublicKeyCredentialCreationOptions::class);
 
@@ -67,6 +71,7 @@ class PasskeyController extends Controller
         // Hydrated below any gate, never injected as a typed parameter — injection validates during
         // container resolution and would put 422 ahead of authorization (ticket 27's measured trap).
         self::authorizeScope($request, 'create');
+        Gate::authorize('create', Passkeys::passkeyModel());
         $input = PasskeyRegisterInputData::validateAndCreate($request);
 
         $options = $this->pullOptions($store, $input->handle, PublicKeyCredentialCreationOptions::class);
@@ -107,6 +112,7 @@ class PasskeyController extends Controller
         // (a missing id 404s in the binding; an other-owned id 404s here, never leaking it).
         abort_unless((string) $passkey->user_id === (string) $request->user()->getAuthIdentifier(), 404);
         self::authorizeScope($request, 'update', $passkey);
+        Gate::authorize('update', $passkey);
 
         // Below the ownership gate, so a caller who does not own the credential still gets 404 rather
         // than a 422 that would confirm the id exists and leak the field vocabulary.
@@ -125,6 +131,7 @@ class PasskeyController extends Controller
         // the bound model was passed to an int parameter (latent: no test hit an authed delete).
         abort_unless((string) $passkey->user_id === (string) $request->user()->getAuthIdentifier(), 404);
         self::authorizeScope($request, 'delete', $passkey);
+        Gate::authorize('delete', $passkey);
 
         // Snapshot the row before deletion so the data slot carries the removed credential's
         // final state (the destroy-returns-the-resource envelope rule), matching PasskeyData.
@@ -136,10 +143,10 @@ class PasskeyController extends Controller
     }
 
     /**
-     * The names a scoped credential carries for a passkey verb (fleet ADR 0006 C2; credential-scope 07 R2): the
-     * ownership checks here are made outside the Gate, so each verb asks the scope for `passkey.{verb}` (or
-     * `passkey.{id}.{verb}` for one credential) after the principal half. Offered to the widest token set by
-     * {@see self::NAMES}; a session or a `*` token is unchanged.
+     * The names a scoped credential carries for a passkey verb (fleet ADR 0006 C2; credential-scope 07 R2): each verb
+     * asks the scope for `passkey.{verb}` (or `passkey.{id}.{verb}` for one credential) after the principal half.
+     * {@see PasskeyPolicy}, the declared ability each write also asks (launch 296), names its decisions with these
+     * same names. Offered to the widest token set by {@see self::NAMES}; a session or a `*` token is unchanged.
      *
      * @return list<string>
      */
