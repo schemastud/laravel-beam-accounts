@@ -50,17 +50,30 @@ it('sends no reset link to the reserved service address, with the same response 
         ->and(array_keys(Notification::sentNotifications()[get_class($ada)]))->toBe([(string) $ada->getKey()]);
 });
 
+function resetWithBrokerToken(Illuminate\Contracts\Auth\Authenticatable $user): Illuminate\Testing\TestResponse
+{
+    return test()->postJson('/t289/password-reset', [
+        'email' => $user->getAttribute('email'),
+        'password' => 'a-new-long-password-1',
+        'passwordConfirmation' => 'a-new-long-password-1',
+        'token' => Password::broker()->createToken($user),
+    ]);
+}
+
 it('refuses a reset for the reserved service address even with a valid token (289 B)', function () {
     $service = resettableUser('sync@splicewire.test');
     $before = $service->getAuthPassword();
-    $token = Password::broker()->createToken($service);
 
-    $this->postJson('/t289/password-reset', [
-        'email' => 'sync@splicewire.test',
-        'password' => 'a-new-long-password-1',
-        'password_confirmation' => 'a-new-long-password-1',
-        'token' => $token,
-    ])->assertUnprocessable();
+    resetWithBrokerToken($service)->assertUnprocessable();
 
     expect($service->fresh()->getAuthPassword())->toBe($before);
+});
+
+it('still resets an ordinary account with the same request shape (289 B control)', function () {
+    $ada = resettableUser('ada@acme.test');
+    $before = $ada->getAuthPassword();
+
+    resetWithBrokerToken($ada)->assertOk();
+
+    expect($ada->fresh()->getAuthPassword())->not->toBe($before);
 });
