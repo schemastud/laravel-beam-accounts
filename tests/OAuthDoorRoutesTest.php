@@ -125,3 +125,77 @@ it('lands the Google callback on the composed picker target, the deep link still
     expect(parse_url((string) $landed, PHP_URL_PATH))->toBe('/ui/tenants')
         ->and($query['intended'] ?? null)->toBe('/studio/abc?tab=cells');
 });
+
+/*
+ * Launch 289 B amend (build-qa REVISE): an address a host reserves for Door::Service is refused on the OAuth door for an
+ * EXISTING account too, on both existing-user paths (the provider-id match and the verified-email match), not only when
+ * the door would create one. Otherwise an OAuth account at the service address, or one already linked to the service
+ * identity, signs a person in as the host's service user.
+ */
+function oauthCallbackAs(string $id, string $email): Illuminate\Testing\TestResponse
+{
+    config([
+        'beam.accounts.doors.oauth' => ['providers' => ['google'], 'create' => 'domains', 'domains' => ['acme.test']],
+        'beam.accounts.doors.service_addresses' => ['Sync@Splicewire.test'],
+    ]);
+    Route::middleware('web')->group(fn () => Route::splicewireAccountsOAuth());
+    app('router')->getRoutes()->refreshNameLookups();
+    fakeSocialite();
+    Laravel\Socialite\Facades\Socialite::shouldReceive('driver->user')->andReturn(new class($id, $email)
+    {
+        public string $name = 'Someone';
+
+        public function __construct(public string $id, public string $email) {}
+
+        public function getRaw(): array
+        {
+            return ['email_verified' => true];
+        }
+    });
+
+    return test()->get('/auth/google/callback');
+}
+
+function serviceIdentity(array $attributes = []): Illuminate\Contracts\Auth\Authenticatable
+{
+    $model = Splicewire\Beam\Accounts\Facades\BeamAccounts::userModel();
+
+    return $model::query()->forceCreate(['name' => 'Sync', 'email' => 'sync@splicewire.test', 'password' => bcrypt(Illuminate\Support\Str::random(40)), ...$attributes]);
+}
+
+it('refuses an OAuth sign-in matched to the reserved service identity by provider id (289 B)', function () {
+    $service = serviceIdentity(['google_id' => 'g-service']);
+
+    // The provider account linked to the service identity, whatever email it now reports.
+    oauthCallbackAs('g-service', 'ada@acme.test')->assertRedirectContains('error=oauth_registration_closed');
+
+    expect(auth()->check())->toBeFalse()
+        ->and($service->fresh()->google_id)->toBe('g-service');
+});
+
+it('refuses an OAuth sign-in matched to the reserved service identity by its verified email, and links nothing (289 B)', function () {
+    $service = serviceIdentity();
+
+    oauthCallbackAs('g-claimant', 'SYNC@splicewire.test')->assertRedirectContains('error=oauth_registration_closed');
+
+    expect(auth()->check())->toBeFalse()
+        ->and($service->fresh()->google_id)->toBeNull();
+});
+
+it('still signs in an ordinary existing account by provider id (289 B control)', function () {
+    $model = Splicewire\Beam\Accounts\Facades\BeamAccounts::userModel();
+    $ada = $model::query()->forceCreate(['name' => 'Ada', 'email' => 'ada@acme.test', 'password' => bcrypt('x'), 'google_id' => 'g-ada']);
+
+    oauthCallbackAs('g-ada', 'ada@acme.test')->assertRedirect();
+
+    expect(auth()->id())->toBe($ada->getKey());
+});
+
+it('still signs in an ordinary existing account by its verified email (289 B control)', function () {
+    $model = Splicewire\Beam\Accounts\Facades\BeamAccounts::userModel();
+    $bo = $model::query()->forceCreate(['name' => 'Bo', 'email' => 'bo@acme.test', 'password' => bcrypt('x')]);
+
+    oauthCallbackAs('g-bo', 'bo@acme.test')->assertRedirect();
+
+    expect(auth()->id())->toBe($bo->getKey());
+});
