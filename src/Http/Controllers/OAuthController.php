@@ -25,6 +25,9 @@ use Splicewire\Beam\Accounts\Landing;
  *  - an account already linked by provider id signs in;
  *  - one matched by email signs in only when the provider says the email is verified, or anyone could claim it with a
  *    provider account at that address;
+ *  - an address the host reserves for the service door (`beam.accounts.doors.service_addresses`, launch 289) is
+ *    refused BEFORE either existing-account path, as the reported email or as the matched account's: OAuth never signs
+ *    anyone in as, or links a provider to, the host's service identity;
  *  - a NEW account is created only through `AccountDoors::create(Door::OAuth, …)`: an exact, declared domain and a
  *    verified email, read from config, never env();
  *  - every refusal and error returns to the sign-in page (`beam.accounts.doors.oauth.sign_in`, else the named
@@ -69,6 +72,13 @@ class OAuthController extends Controller
             $model = BeamAccounts::userModel();
 
             $user = $model::query()->where($providerColumn, $oauthUser->id)->first();
+
+            // Launch 289 B: a reserved service address is refused on this door for an EXISTING account too, before the
+            // provider-id match signs it in and before the verified-email match links it, not only when creating one.
+            if ($doors->reservedForService((string) $oauthUser->email)
+                || ($user !== null && $doors->reservedForService((string) $user->getAttribute('email')))) {
+                return $this->toSignIn('oauth_registration_closed');
+            }
 
             if (! $user && ($byEmail = $model::query()->where('email', $oauthUser->email)->first())) {
                 if (! $verified) {

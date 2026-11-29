@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Password;
 use Splicewire\Beam\Accounts\Data\ForgotPasswordInputData;
 use Splicewire\Beam\Accounts\Data\PasswordResetResultData;
 use Splicewire\Beam\Accounts\Data\ResetPasswordInputData;
+use Splicewire\Beam\Accounts\Doors\AccountDoors;
 use Splicewire\Beam\Accounts\Localization\AccountError;
 use Splicewire\Beam\Accounts\Localization\AccountValidationException;
 use Splicewire\Beam\Data\ResponseBody;
@@ -20,6 +21,9 @@ use Splicewire\Beam\Http\Controller;
  *
  * Two endpoints backed by Laravel's password broker + `password_reset_tokens` table. Deliberately
  * excluded from the generated API reference — this is SPA session recovery, not a machine-client surface.
+ *
+ * Launch 289 B: an address the host reserves for the service door gets no reset link and no reset, because a reset
+ * reaches an existing account by proving its inbox, as OAuth's email match does. Both look like any other address.
  */
 class PasswordResetController extends Controller
 {
@@ -35,7 +39,9 @@ class PasswordResetController extends Controller
     {
         // Discard the broker status on purpose: RESET_LINK_SENT, INVALID_USER, and RESET_THROTTLED must
         // all look identical from the outside.
-        Password::broker()->sendResetLink(['email' => $input->email]);
+        if (! app(AccountDoors::class)->reservedForService($input->email)) {
+            Password::broker()->sendResetLink(['email' => $input->email]);
+        }
 
         // The data slot carries a machine-readable outcome (never the submitted email — the
         // response must stay byte-identical across existing/missing accounts).
@@ -53,6 +59,10 @@ class PasswordResetController extends Controller
      */
     public function reset(ResetPasswordInputData $input): ResponseBody
     {
+        if (app(AccountDoors::class)->reservedForService($input->email)) {
+            throw AccountValidationException::forMessage('email', AccountError::ResetInvalidToken, __(Password::INVALID_TOKEN));
+        }
+
         $status = Password::broker()->reset(
             [
                 'email' => $input->email,
