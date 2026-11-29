@@ -3,9 +3,11 @@
 namespace Splicewire\Beam\Accounts\Http\Controllers\Api\V1;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Rushing\LaravelDataSchemasScribe\Attributes\ResponseFromData;
 use Rushing\PermissionCascade\Authorization\CredentialScopeGate;
 use Rushing\PermissionCascade\Facades\PermissionNamer;
+use Splicewire\Beam\Accounts\Authorization\OwnProfile;
 use Splicewire\Beam\Accounts\Data\AuthUserData;
 use Splicewire\Beam\Accounts\Data\ProfileUpdateInputData;
 use Splicewire\Beam\Accounts\Facades\BeamAccounts;
@@ -31,6 +33,10 @@ use Splicewire\Beam\Http\Controller;
  * like `UserPolicy::update`'s self arm (fleet ADR 0006 C2, credential-scope 05 review): the token must carry
  * `user.update` or `user.{id}.update` for the configured user model, or the save is refused with the coded scope
  * refusal before anything is written. A session or a `*` token is unchanged.
+ *
+ * The self-only rule is also asked as a declared ability, {@see OwnProfile} (launch 296, APP-08b), so a host's
+ * `http.ungated-write` audit sees it. That ability is named under a scoped token by {@see self::decisionNames()}, so a
+ * scoped token is asked the same names twice and nothing new.
  */
 class ProfileController extends Controller
 {
@@ -46,6 +52,7 @@ class ProfileController extends Controller
         $user = $request->user();
 
         app(CredentialScopeGate::class)->authorizeCarried($user, 'me.update', self::decisionNames($user));
+        Gate::authorize(OwnProfile::ABILITY, [$user]);
 
         $user->name = $input->name;
         $user->email = $input->email;

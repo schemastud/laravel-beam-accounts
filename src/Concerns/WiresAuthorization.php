@@ -11,6 +11,7 @@ use Rushing\PermissionCascade\Support\CascadePolicyRegistrar;
 use Rushing\Popcorn\Concerns\Chained;
 use Splicewire\Beam\Accounts\Authorization\InvitationPolicy;
 use Splicewire\Beam\Accounts\Authorization\MembershipPolicy;
+use Splicewire\Beam\Accounts\Authorization\OwnProfile;
 use Splicewire\Beam\Accounts\Authorization\PasskeyPolicy;
 use Splicewire\Beam\Accounts\Authorization\TeamMemberDecisions;
 use Splicewire\Beam\Accounts\Authorization\TokenPolicy;
@@ -150,6 +151,10 @@ trait WiresAuthorization
                 Gate::policy($model, UserPolicy::class);
             }
         });
+
+        // The self-service profile save's own ability ({@see OwnProfile}, launch 296): self only, named under a scoped
+        // token as the handler named it before, and kept apart from UserPolicy's Root arm.
+        OwnProfile::register($this->app->make(DecisionNames::class));
 
         $this->bootAuthoringGates();
     }
