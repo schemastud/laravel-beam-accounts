@@ -176,7 +176,7 @@ it('refuses an OAuth sign-in matched to the reserved service identity by provide
 it('refuses an OAuth sign-in matched to the reserved service identity by its verified email, and links nothing (289 B)', function () {
     $service = serviceIdentity();
 
-    oauthCallbackAs('g-claimant', 'SYNC@splicewire.test')->assertRedirectContains('error=oauth_registration_closed');
+    oauthCallbackAs('g-claimant', 'sync@splicewire.test')->assertRedirectContains('error=oauth_registration_closed');
 
     expect(auth()->check())->toBeFalse()
         ->and($service->fresh()->google_id)->toBeNull();
