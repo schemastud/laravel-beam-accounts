@@ -98,6 +98,17 @@
             "directories": {
                 "src/Data/Pages": "Inertia page props that host controllers render (ProfilePageData, SecurityPageData, …); no particle declaration names them"
             }
+        },
+        "splicewire": {
+            "test-full": {
+                "db-env": {
+                    "BEAM_ACCOUNTS_TEST_DATABASE": "database",
+                    "BEAM_ACCOUNTS_TEST_HOST": "host",
+                    "BEAM_ACCOUNTS_TEST_PORT": "port",
+                    "BEAM_ACCOUNTS_TEST_USERNAME": "username",
+                    "BEAM_ACCOUNTS_TEST_PASSWORD": "password"
+                }
+            }
         }
     },
     "repositories": [

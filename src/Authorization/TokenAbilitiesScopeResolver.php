@@ -4,11 +4,14 @@ namespace Splicewire\Beam\Accounts\Authorization;
 
 use Carbon\CarbonInterface;
 use Closure;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 use Rushing\PermissionCascade\Contracts\CredentialScopeResolver;
 use Splicewire\Beam\Accounts\Contracts\ResolvesActingCredential;
+use Splicewire\Beam\Accounts\Localization\AccountError;
 use Splicewire\Beam\Accounts\Tokens\ActingCredential;
+use Splicewire\Beam\Localization\CodedHttpException;
 
 /**
  * Sources the permission-cascade's credential-scope from the acting Sanctum PAT's
@@ -101,6 +104,20 @@ class TokenAbilitiesScopeResolver implements CredentialScopeResolver, ResolvesAc
     {
         /** @var class-string<PersonalAccessToken> $model */
         $model = Sanctum::personalAccessTokenModel();
+        // Legacy opaque tokens use Sanctum's hash lookup. Only the id-prefixed form reaches
+        // find($id), where an invalid UUID would otherwise become a PostgreSQL 22P02 / HTTP 500.
+        if (str_contains($bearer, '|')) {
+            [$id] = explode('|', $bearer, 2);
+            $instance = new $model;
+            $valid = $instance->getKeyType() === 'string' && ! $instance->getIncrementing()
+                ? Str::isUuid($id)
+                : ctype_digit($id);
+
+            if (! $valid) {
+                throw new CodedHttpException(401, AccountError::Unauthorized);
+            }
+        }
+
         $token = $model::findToken($bearer);
 
         // Unknown/expired token → unscoped; the auth guard rejects it independently.
