@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -7,6 +8,22 @@ use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 use Splicewire\Beam\Accounts\Authorization\TokenAbilitiesScopeResolver;
 use Splicewire\Beam\Accounts\Tests\Fixtures\UuidPersonalAccessToken;
+
+class Cs19CustomStringToken extends Splicewire\Beam\Accounts\Models\PersonalAccessToken
+{
+    protected $connection = 'cs19_pgsql';
+
+    protected $table = 'custom_string_tokens';
+
+    protected $keyType = 'string';
+
+    public $incrementing = false;
+}
+
+class Cs19UlidToken extends Cs19CustomStringToken
+{
+    use HasUlids;
+}
 
 class Cs19PostgresToken extends UuidPersonalAccessToken
 {
@@ -37,6 +54,13 @@ beforeEach(function () {
         $table->timestamp('expires_at')->nullable();
         $table->timestamps();
     });
+    Schema::connection('cs19_pgsql')->create('custom_string_tokens', function (Blueprint $table) {
+        $table->string('id')->primary();
+        $table->string('token', 64)->unique();
+        $table->text('abilities')->nullable();
+        $table->timestamp('expires_at')->nullable();
+        $table->timestamps();
+    });
     $this->cs19PreviousModel = Sanctum::personalAccessTokenModel();
     Sanctum::usePersonalAccessTokenModel(Cs19PostgresToken::class);
     Route::get('/cs19/resolver', fn () => response()->json([
@@ -48,6 +72,7 @@ afterEach(function () {
     if (isset($this->cs19PreviousModel)) {
         Sanctum::usePersonalAccessTokenModel($this->cs19PreviousModel);
         Schema::connection('cs19_pgsql')->dropIfExists('personal_access_tokens');
+        Schema::connection('cs19_pgsql')->dropIfExists('custom_string_tokens');
         DB::purge('cs19_pgsql');
     }
 });
@@ -78,4 +103,36 @@ it('resolves a valid UUID scoped token and keeps legacy opaque lookup', function
         ->assertOk()->assertJsonPath('scope', ['entity.view']);
     $this->withToken('019b0000-0000-7000-8000-000000000020|missing')->getJson('/cs19/resolver')
         ->assertOk()->assertJsonPath('scope', null);
+});
+
+it('resolves a valid ULID token from the configured model', function () {
+    Sanctum::usePersonalAccessTokenModel(Cs19UlidToken::class);
+    $id = '01arz3ndektsv4rrffq69g5fav';
+    DB::connection('cs19_pgsql')->table('custom_string_tokens')->insert([
+        'id' => $id, 'token' => hash('sha256', 'ulid-secret'),
+        'abilities' => json_encode(['entity.view']), 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $this->withToken($id.'|ulid-secret')->getJson('/cs19/resolver')
+        ->assertOk()->assertJsonPath('scope', ['entity.view']);
+});
+
+it('leaves unknown custom string key shapes to the configured model', function () {
+    Sanctum::usePersonalAccessTokenModel(Cs19CustomStringToken::class);
+    DB::connection('cs19_pgsql')->table('custom_string_tokens')->insert([
+        'id' => 'host-token-19', 'token' => hash('sha256', 'custom-secret'),
+        'abilities' => json_encode(['entity.view']), 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $this->withToken('host-token-19|custom-secret')->getJson('/cs19/resolver')
+        ->assertOk()->assertJsonPath('scope', ['entity.view']);
+});
+
+it('refuses malformed declared ULID keys before querying', function () {
+    Sanctum::usePersonalAccessTokenModel(Cs19UlidToken::class);
+    $attempts = [];
+    DB::connection('cs19_pgsql')->beforeExecuting(function ($query) use (&$attempts) {
+        $attempts[] = $query;
+    });
+    $this->withToken('not-a-ulid|secret')->getJson('/cs19/resolver')
+        ->assertStatus(401)->assertJsonPath('code', 'unauthorized');
+    expect($attempts)->toBe([]);
 });

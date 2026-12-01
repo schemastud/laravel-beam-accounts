@@ -4,6 +4,8 @@ namespace Splicewire\Beam\Accounts\Authorization;
 
 use Carbon\CarbonInterface;
 use Closure;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
@@ -109,9 +111,19 @@ class TokenAbilitiesScopeResolver implements CredentialScopeResolver, ResolvesAc
         if (str_contains($bearer, '|')) {
             [$id] = explode('|', $bearer, 2);
             $instance = new $model;
-            $valid = $instance->getKeyType() === 'string' && ! $instance->getIncrementing()
-                ? Str::isUuid($id)
-                : ctype_digit($id);
+            $valid = true;
+            if (in_array($instance->getKeyType(), ['int', 'integer'], true)) {
+                $valid = ctype_digit($id);
+            } elseif (in_array($instance->getKeyName(), $instance->uniqueIds(), true)) {
+                // A string key alone does not declare a UUID: hosts may use ULIDs or
+                // their own format. Validate only an identifier shape the model declares.
+                $traits = class_uses_recursive($model);
+                if (isset($traits[HasUuids::class])) {
+                    $valid = Str::isUuid($id);
+                } elseif (isset($traits[HasUlids::class])) {
+                    $valid = Str::isUlid($id);
+                }
+            }
 
             if (! $valid) {
                 throw new CodedHttpException(401, AccountError::Unauthorized);
