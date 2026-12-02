@@ -35,6 +35,7 @@ use Splicewire\Beam\Accounts\Doctor\BeamAccountsRetiredMigrationAudit;
 use Splicewire\Beam\Accounts\Doctor\DemoSeedReachabilityAudit;
 use Splicewire\Beam\Accounts\Doctor\PermissionModelPairingAudit;
 use Splicewire\Beam\Accounts\Doctor\PublishGateCoverageAudit;
+use Splicewire\Beam\Accounts\Doctor\TeamScopeWiringAudit;
 use Splicewire\Beam\Accounts\Entitlements\BundleRegistry;
 use Splicewire\Beam\Accounts\Entitlements\DefaultEntitlementResolver;
 use Splicewire\Beam\Accounts\Entitlements\EntitlementComposer;
@@ -585,6 +586,11 @@ class BeamAccountsServiceProvider extends PackageServiceProvider implements Chai
         // convention — self-registers the doctor/operator check on ITS OWN migrations, same as
         // every other beam-* package registers it on theirs.
         if ($this->app->bound(BeamDoctorManifest::class)) {
+            $this->app->make(BeamDoctorManifest::class)->register(
+                'splicewire/laravel-beam-accounts',
+                TeamScopeWiringAudit::class,
+            );
+
             $this->app->make(BeamDoctorManifest::class)->stubMigrations(
                 'splicewire/laravel-beam-accounts',
                 self::class,
