@@ -46,12 +46,29 @@ use Splicewire\Beam\Notifications\Contracts\AccountsDirectory;
  * Laravel runs every provider's `register()` before any provider's `boot()`, so a contribution made in
  * boot cannot lose that race regardless of provider order. Measured while writing the test for it: a
  * harness that registered the notify provider late reproduced exactly that erasure.
+ *
+ * ## …and none of it at a host that declared the teams estate absent (beam-facade 160)
+ *
+ * {@see MembershipDirectory} reads `beam_memberships` and `beam_teams`. A host that declared the estate
+ * `'absent'` carries neither table, so binding it there turns every `to_roles:` into a query against a
+ * table the host said it does not have. At such a host this link writes nothing: `laravel-beam-tenancy`
+ * wires its tenant-seat directory and these same two kind classes on the same predicate, and a host with
+ * neither gets `UnresolvableRecipientKind`. The two wirings are disjoint by the predicate, not by boot
+ * order, so neither replaces the other.
+ *
+ * The predicate is {@see BeamAccountsServiceProvider::estateDeclaredAbsent()}, deliberately not
+ * `teams.model`: {@see \Splicewire\Beam\Accounts\BeamAccountsManager::teamModel()} consults the estate
+ * only when `teams.model` is unset, so the two are not the same question.
  */
 trait WiresNotifyRecipients
 {
     #[Chained('boot', order: 170)]
     protected function bootNotifyRecipients(): void
     {
+        if (BeamAccountsServiceProvider::estateDeclaredAbsent('migrations')) {
+            return;
+        }
+
         $this->app->bind(AccountsDirectory::class, MembershipDirectory::class);
 
         config()->set('beam.notifications.recipient-kinds.to_roles', RolesRecipientKind::class);

@@ -11,6 +11,9 @@ use Splicewire\Beam\Notifications\Contracts\AccountsDirectory;
 /**
  * This package's implementation of beam-notifications' `AccountsDirectory` port — the answer to "who
  * holds this role" / "who is in this team", in notifiable terms and nothing else (beam-facade 100/159).
+ * It is wired only at a host that carries the teams estate: at one that declared it `'absent'`, there
+ * are no tables for it to read, and {@see \Splicewire\Beam\Accounts\Concerns\WiresNotifyRecipients} binds
+ * nothing (beam-facade 160).
  *
  * ## Memberships, not spatie roles — and that is a correction, not a preference
  *
@@ -32,11 +35,14 @@ use Splicewire\Beam\Notifications\Contracts\AccountsDirectory;
  * the team's globally-unique slug rather than an auto-increment key (100 D5). An unknown slug resolves
  * to nobody; the caller turns that into the fault.
  *
- * ## Scope is the connection (100 D4)
+ * ## Scope is the connection (100 D4, as amended by beam-facade 160)
  *
- * Both reads are unscoped within the current connection. A multi-tenant host is isolated by
+ * D4 as amended makes the scope the host's isolation boundary, and for seats stored inside the
+ * connection, as `beam_memberships` is, that boundary is the connection. So both reads are unscoped
+ * within the current connection. A multi-tenant host is isolated by
  * construction — stancl swaps the default connection before any of this runs — and a single-DB host
- * resolves across its one database. No ambient "current team" is consulted: an `in_team:` scope
+ * resolves across its one database. Seats stored centrally and keyed by tenant (`tenant_users`) are
+ * scoped to the initialised tenant instead; that is beam-tenancy's directory, not this one. No ambient "current team" is consulted: an `in_team:` scope
  * MODIFIER is the declared growth path, and simulating one from `current_team_id` here would make a
  * notification's audience depend on whoever happened to be logged in when the record was written.
  */
