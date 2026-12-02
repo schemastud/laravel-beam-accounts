@@ -11,6 +11,7 @@ use Splicewire\Beam\Accounts\Concerns\ProfileValidationRules;
 use Splicewire\Beam\Accounts\Facades\BeamAccounts;
 use Splicewire\Beam\Data\BeamData;
 use Splicewire\Beam\Localization\Locales;
+use Splicewire\Beam\Write\Contracts\MapsToModelAttributes;
 
 /**
  * The self-service profile-edit body — name + email (auth-cluster spec asset 11 §3.5).
@@ -25,7 +26,7 @@ use Splicewire\Beam\Localization\Locales;
  * Negotiation never writes it.
  */
 #[TypeScript]
-class ProfileUpdateInputData extends BeamData
+class ProfileUpdateInputData extends BeamData implements MapsToModelAttributes
 {
     public function __construct(
         public string $name,
@@ -33,6 +34,28 @@ class ProfileUpdateInputData extends BeamData
         #[Description('The preferred supported locale tag for this account. Omit to keep the existing choice; null or an empty string means automatic.')]
         public string|Optional|null $preferredLocale = new Optional,
     ) {}
+
+    /**
+     * The write map. `name` and `email` are required, so always written. `preferredLocale` is three-state and
+     * gated on presence: absent leaves `preferred_locale` alone, and an explicit null (or an empty string) is
+     * written as sent, which is the "automatic" choice. Never `get_object_vars`, which would leak the
+     * `Optional` sentinel onto the write.
+     *
+     * @return array<string, mixed>
+     */
+    public function toModelAttributes(): array
+    {
+        $attributes = [
+            'name' => $this->name,
+            'email' => $this->email,
+        ];
+
+        if (! $this->preferredLocale instanceof Optional) {
+            $attributes['preferred_locale'] = $this->preferredLocale;
+        }
+
+        return $attributes;
+    }
 
     use ProfileValidationRules;
 
