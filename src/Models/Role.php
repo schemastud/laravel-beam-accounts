@@ -44,9 +44,11 @@ use Splicewire\Beam\Accounts\Teams\TeamProvisioner;
  * a host that wants its own identity or behaviour; it just stops re-deriving the reason.
  *
  * `splicewire/tower`'s pair is deliberately NOT folded onto this one. It additionally pins
- * `protected $connection = 'central'`, which is the Role-is-per-tenant-furniture contradiction
- * `CentralPinJustificationAudit` names as ADR-sized and deferred — absorbing it here would silently
- * resolve that ADR.
+ * `protected $connection = 'central'`, which splicewire-app ADR-0226 records as a written exception
+ * at that one host: Spatie role and permission storage is central, scoped by `team_id`, and roles stay
+ * per-tenant in effect through the assignment pivot. `CentralPinJustificationAudit` keeps reporting
+ * the pin as an advisory warning. The ADR is a host topology, not a fleet rule, so absorbing the pin
+ * here would push one host's storage decision onto every host that binds this class.
  */
 class Role extends SpatieRole
 {
