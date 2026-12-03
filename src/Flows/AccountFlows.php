@@ -7,6 +7,8 @@ use Splicewire\Beam\Accounts\Flows\Gates\PasskeysGate;
 use Splicewire\Beam\Accounts\Flows\Gates\RegistrationGate;
 use Splicewire\Beam\Accounts\Flows\Gates\TeamsGate;
 use Splicewire\Beam\Accounts\Flows\Gates\TwoFactorGate;
+use Splicewire\Beam\Accounts\Testing\Checkpoints\DemoSubjects;
+use Splicewire\Beam\Accounts\Testing\Checkpoints\DemoTeam;
 use Splicewire\Beam\Flows\DeclaresFlows;
 use Splicewire\Beam\Flows\FlowDeclaration;
 use Splicewire\Beam\Flows\Gates\AlwaysOn;
@@ -19,8 +21,11 @@ use Splicewire\Beam\Flows\ListsFlows;
  *
  * Pure and static: {@see flows()} builds declarations with `new`, naming gate class-strings, so it is
  * safe to call before Laravel boots. `BeamAccountsServiceProvider` declares this class to the catalog
- * inside its registrant scope; checkpoints are `null` (ticket 04's Checkpoint contract lands with
- * ticket 16, which inherits the roles-subset-of-checkpoint-roles check).
+ * inside its registrant scope. Checkpoints (browser-journeys 16): the `account.*` role flows start from
+ * {@see DemoSubjects} (the demo users can sign in; never needs the teams estate), the `teams.*` flows
+ * from {@see DemoTeam} (absent wherever the teams estate is declared absent). Surfaces and the guest
+ * `auth.*` flows need no starting state and name `null`. Each declaration's roles are a subset of its
+ * checkpoint's roles; the flow helper enforces that, and AccountFlowsCheckpointTest proves it.
  */
 final class AccountFlows implements DeclaresFlows
 {
@@ -40,15 +45,15 @@ final class AccountFlows implements DeclaresFlows
 
             // Account settings (verified for every demo subject).
             new FlowDeclaration('account', 'Account', [], AlwaysOn::class, null, []),
-            new FlowDeclaration('account.profile', 'Profile', ['profile.edit'], AlwaysOn::class, null, ['owner', 'admin', 'member', 'solo']),
-            new FlowDeclaration('account.security', 'Security', ['security.edit'], AlwaysOn::class, null, ['owner', 'admin', 'member', 'solo']),
-            new FlowDeclaration('account.security.two-factor', 'Two-factor authentication', ['security.edit'], TwoFactorGate::class, null, ['owner', 'admin', 'member', 'solo']),
-            new FlowDeclaration('account.security.passkeys', 'Passkeys', ['security.edit'], PasskeysGate::class, null, ['owner', 'admin', 'member', 'solo']),
+            new FlowDeclaration('account.profile', 'Profile', ['profile.edit'], AlwaysOn::class, DemoSubjects::class, ['owner', 'admin', 'member', 'solo']),
+            new FlowDeclaration('account.security', 'Security', ['security.edit'], AlwaysOn::class, DemoSubjects::class, ['owner', 'admin', 'member', 'solo']),
+            new FlowDeclaration('account.security.two-factor', 'Two-factor authentication', ['security.edit'], TwoFactorGate::class, DemoSubjects::class, ['owner', 'admin', 'member', 'solo']),
+            new FlowDeclaration('account.security.passkeys', 'Passkeys', ['security.edit'], PasskeysGate::class, DemoSubjects::class, ['owner', 'admin', 'member', 'solo']),
 
             // Teams (structurally absent at a host that ships no teams estate).
             new FlowDeclaration('teams', 'Teams', [], TeamsGate::class, null, []),
-            new FlowDeclaration('teams.team-of-one', 'Personal team', [], TeamsGate::class, null, []),
-            new FlowDeclaration('teams.invitation-accept', 'Invitation acceptance', ['invitations.accept'], TeamsGate::class, null, []),
+            new FlowDeclaration('teams.team-of-one', 'Personal team', [], TeamsGate::class, DemoTeam::class, []),
+            new FlowDeclaration('teams.invitation-accept', 'Invitation acceptance', ['invitations.accept'], TeamsGate::class, DemoTeam::class, []),
         ];
     }
 }

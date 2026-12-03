@@ -1,8 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Splicewire\Beam\Accounts\Actions\DemoLoginLinks;
-use Splicewire\Beam\Accounts\Database\Seeders\DemoTeamSeeder;
 use Splicewire\Beam\Accounts\Flows\AccountFlows;
 
 use function Splicewire\Beam\Testing\flow;
@@ -23,16 +21,18 @@ use function Splicewire\Beam\Testing\flow;
  * Deviation with its reason, records a FlowResultData row, and names the screenshot — and takes its role
  * rows from `AccountFlows`. This file uses RefreshDatabase: flow() requires the host test case to
  * carry one of Laravel's four reset traits (FlowRun::assertResetTrait), and no host supplies one.
+ *
+ * browser-journeys 16: the seeding lives in the flows' checkpoint (accounts.demo-subjects), which flow()
+ * establishes before the body runs, and `$flow->signIn()` is the subject's signed login-as link, minted
+ * by the same `DemoLoginLinks::for()` inside the test as before. No beforeEach seeds here.
  */
 
 uses(RefreshDatabase::class);
 
-beforeEach(fn () => $this->seed(DemoTeamSeeder::class));
-
 it('renders the profile page for each demo subject', function (string $role) {
     $flow = flow('account.profile', role: $role);
 
-    visit(app(DemoLoginLinks::class)->for($role))
+    visit($flow->signIn())
         ->navigate('/settings/profile')
         ->assertNoConsoleLogs()
         ->assertPathIs('/settings/profile')
@@ -47,7 +47,7 @@ it('renders the security page for each demo subject', function (string $role) {
 
     // Fortify guards the security surface behind password confirmation, so the surface
     // entry redirects through /user/confirm-password before the page renders.
-    visit(app(DemoLoginLinks::class)->for($role))
+    visit($flow->signIn())
         ->navigate('/settings/security')
         ->assertPathIs('/user/confirm-password')
         ->fill('input[name="password"]', $password)

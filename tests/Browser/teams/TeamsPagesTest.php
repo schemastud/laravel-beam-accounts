@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Splicewire\Beam\Accounts\Database\Seeders\DemoTeamSeeder;
 use Splicewire\Beam\Accounts\Facades\BeamAccounts;
 use Splicewire\Beam\Accounts\Models\Team;
 
@@ -39,11 +38,12 @@ use function Splicewire\Beam\Testing\flow;
  * Runs inside the consuming satellite via `pest --group=browser`. The in-process browser server
  * shares the test's database connection, so seeded rows are visible to the browser and rows the
  * browser writes are visible here.
+ *
+ * browser-journeys 16: the demo team is the flow's checkpoint (accounts.demo-team), established by flow();
+ * it reads as structurally absent at a host that declares the teams estate absent.
  */
 
 uses(RefreshDatabase::class);
-
-beforeEach(fn () => $this->seed(DemoTeamSeeder::class));
 
 it('provisions a team-of-one on registration', function () {
     // browser-journeys 10: names teams.team-of-one (one flow per test). The former
