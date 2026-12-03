@@ -14,7 +14,7 @@ class BeamAccountsDemoConfig extends Data
 {
     public function __construct(
         #[Title('Enabled'), Description('Master switch. null (default) = on in every non-production environment, off in production. Set true to allow in a preview deploy — there the login-as links must be signed (the artisan command mints them), so it opens no hole.'), ConfigKey(env: 'ACCOUNT_DEMO_ENABLED')]
-        public ?string $enabled,
+        public bool|string|null $enabled,
         #[Title('Login links'), Description('DEMO MODE — may this host publish signed login-as links into a page a guest can load? Ships FALSE, and is the one key a host flips to get one-click demo sign-in on its login screen (beam-facade ticket 172).'), ConfigKey(env: 'ACCOUNT_DEMO_LOGIN_LINKS')]
         public bool|string $login_links,
         #[Title('User picker'), Description('LOG IN AS ANY USER — may the login page offer a typeahead over EVERY user in the system, each result a signed login-as link (owner-review-20261026 ticket 01, S1)? The widest demo door the package has: a guest types a name and becomes that user, demo subject or not.'), ConfigKey(env: 'ACCOUNT_DEMO_USER_PICKER')]

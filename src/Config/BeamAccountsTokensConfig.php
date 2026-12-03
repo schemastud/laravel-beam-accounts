@@ -2,10 +2,10 @@
 
 namespace Splicewire\Beam\Accounts\Config;
 
+use Schemastud\DataSchemas\Attributes\ArrayItems;
 use Schemastud\DataSchemas\Attributes\Description;
 use Schemastud\DataSchemas\Attributes\MapValues;
 use Schemastud\DataSchemas\Attributes\Title;
-use Schemastud\DataSchemas\Attributes\ArrayItems;
 use Spatie\LaravelData\Data;
 use Splicewire\Beam\Accounts\Tokens\TokenKind;
 use Splicewire\Beam\Config\Attributes\ConfigKey;
@@ -19,7 +19,7 @@ class BeamAccountsTokensConfig extends Data
     public function __construct(
         #[Title('Model'), Description('Personal access token model used by account token endpoints.'), ConfigKey]
         public mixed $model,
-        #[Title('Scope'), Description('Constrains the permissions represented by an issued token.'), ConfigKey]
+        #[Title('Scope'), Description('A PHP callable (Builder, ?Authenticatable): Builder that limits the personal access tokens visible to the acting principal.'), ConfigKey]
         public mixed $scope,
         #[Title('Connection'), Description('The connection `personal_access_tokens` lives on. null = the app default, which is the only answer a non-tenanted host can use. A tenanted host whose tokens live on the shared central database sets \'central\' here.'), ConfigKey]
         public mixed $connection,

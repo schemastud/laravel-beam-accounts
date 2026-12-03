@@ -13,7 +13,7 @@ use Splicewire\Beam\Config\Attributes\ConfigKey;
 class BeamAccountsUsersConfig extends Data
 {
     public function __construct(
-        #[Title('Scope'), Description('Restricts the user records visible to the account resource.'), ConfigKey]
+        #[Title('Scope'), Description('A PHP callable (Builder, ?Authenticatable): Builder that limits both the user list and per-record reads.'), ConfigKey]
         public mixed $scope,
     ) {
     }

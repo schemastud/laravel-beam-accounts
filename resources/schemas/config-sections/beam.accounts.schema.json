@@ -106,7 +106,7 @@
                 "boolean"
             ],
             "title": "Legacy register auth migrations",
-            "description": "Deprecated compatibility key read by the migration publishing gate; use publish_auth_migrations.",
+            "description": "Deprecated compatibility key read by the migration publishing gate. The ACCOUNT_REGISTER_AUTH_MIGRATIONS environment fallback is also supported; use ACCOUNT_PUBLISH_AUTH_MIGRATIONS.",
             "x-beam-config": {
                 "ceiling": "host",
                 "effect": "deploy",
@@ -120,7 +120,7 @@
                 "boolean"
             ],
             "title": "Legacy register migrations",
-            "description": "Deprecated compatibility key read by the migration publishing gate; use publish_migrations.",
+            "description": "Deprecated compatibility key read by the migration publishing gate. The ACCOUNT_REGISTER_MIGRATIONS environment fallback is also supported; use ACCOUNT_PUBLISH_MIGRATIONS.",
             "x-beam-config": {
                 "ceiling": "host",
                 "effect": "deploy",
@@ -283,7 +283,7 @@
         "teams": {
             "$ref": "#/$defs/BeamAccountsTeamsConfig",
             "title": "Teams",
-            "description": "The team-admin resources (Members / Invitations) scope to the acting request's team. The domain-neutral default is the current user's current-or-personal team; a host whose \"active team\" is a different notion (e.g.",
+            "description": "The team-admin resources (Members / Invitations) scope to the acting request's team. The domain-neutral default is the current user's current-or-personal team; a host whose active team is a different concept, such as a per-request tenant, supplies teams.resolver.",
             "x-beam-config": {
                 "ceiling": "host",
                 "effect": "deploy",
@@ -499,6 +499,7 @@
                 "enabled": {
                     "type": [
                         "string",
+                        "boolean",
                         "null"
                     ],
                     "title": "Enabled",
@@ -573,7 +574,7 @@
                 "ability": {
                     "type": "string",
                     "title": "Ability",
-                    "description": "There is NO `staff_ability` key here, and that is deliberate. \"This account is STAFF\" — the fact UserPolicy uses to refuse impersonating a peer operator — is `entitlement:os.operate`, hardcoded in the policy."
+                    "description": "The ability gating the ACTOR on impersonate: may this principal impersonate anyone? The SUBJECT-side rule (not yourself, never another staff account) is UserPolicy and is not configurable. audiostud gates on its own bypass-marquee; the estate default is the operator entitlement."
                 }
             },
             "required": [
@@ -703,7 +704,10 @@
                     "description": "The realm-root lookup port (Entitlements\\Contracts\\RealmGrantable) DefaultEntitlementResolver's grant cascade rides — unbound by default (null-default discipline, ADR-0009): with no realm roots to resolve, the cascade grants nothing."
                 },
                 "grantees": {
-                    "type": "string",
+                    "type": [
+                        "string",
+                        "null"
+                    ],
                     "title": "Grantees",
                     "description": "Selects and authorizes records whose access grants are read on behalf of a principal. The resolver trusts returned records, so a host source must exclude member-equivalent seats. Missing in an older published nested config falls back to TeamGranteeSource; explicit null opts out."
                 },
@@ -751,20 +755,21 @@
                         "null"
                     ],
                     "title": "Resolver",
-                    "description": "Resolver used to determine the current team."
+                    "description": "A PHP callable (): ?object that returns the acting request’s team or tenant scope object; its getKey() supplies team_id. When unset, the authenticated user’s current-or-personal team is used."
                 },
                 "model": {
                     "type": [
                         "string",
+                        "boolean",
                         "null"
                     ],
                     "title": "Model",
-                    "description": "Team model used by the account package."
+                    "description": "The model used by the package’s own team creation and invitation flows. Null derives Beam’s Team model unless the teams estate is absent; false disables those flows; a Beam Team subclass customizes them."
                 },
                 "pages": {
                     "type": "boolean",
                     "title": "Pages",
-                    "description": "Enables package-provided team pages."
+                    "description": "Enables the package-provided team pages and invitation acceptance page."
                 }
             },
             "required": [
@@ -821,11 +826,8 @@
                     "anyOf": [
                         {
                             "type": "object",
-                            "additionalProperties": {
-                                "type": "object"
-                            },
                             "title": "Grants",
-                            "description": "Explicit permissions for roles on models whose policies require grants by name; map role names to model classes and their ability lists."
+                            "description": "Explicit permissions for roles on models whose policies require grants by name; map role names to model classes and their ability lists. Each ability list may be empty."
                         },
                         {
                             "type": "array",
@@ -857,7 +859,7 @@
                         "null"
                     ],
                     "title": "Scope",
-                    "description": "Constrains the permissions represented by an issued token."
+                    "description": "A PHP callable (Builder, ?Authenticatable): Builder that limits the personal access tokens visible to the acting principal."
                 },
                 "connection": {
                     "type": [
@@ -927,7 +929,7 @@
                         "null"
                     ],
                     "title": "Scope",
-                    "description": "Restricts the user records visible to the account resource."
+                    "description": "A PHP callable (Builder, ?Authenticatable): Builder that limits both the user list and per-record reads."
                 }
             },
             "required": [
@@ -954,7 +956,7 @@
                                 ]
                             },
                             "title": "Areas",
-                            "description": "Named operator routes and their configured navigation labels."
+                            "description": "Named operator routes and their navigation labels; false hides an area."
                         },
                         {
                             "type": "array",

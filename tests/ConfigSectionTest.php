@@ -6,6 +6,7 @@ use ReflectionClass;
 use ReflectionNamedType;
 use Schemastud\DataSchemas\Migration\AcceptanceGate;
 use Spatie\LaravelData\Data;
+use Splicewire\Beam\Accounts\BeamAccountsManager;
 use Splicewire\Beam\Accounts\Config\BeamAccountsSection;
 use Splicewire\Beam\Config\Attributes\ConfigKey;
 use Splicewire\Beam\Config\ConfigSectionCoverage;
@@ -65,6 +66,43 @@ class ConfigSectionTest extends TestCase
         $this->assertSame(ConfigTier::Host, BeamAccountsSection::keyDeclaration(['tokens', 'kinds'])->ceiling);
     }
 
+    public function test_host_values_admit_documented_false_null_and_empty_list_shapes(): void
+    {
+        $shipped = require dirname(__DIR__).'/config/beam/accounts.php';
+        $schema = app(ConfigSectionSchema::class)->for(BeamAccountsSection::class);
+        $hostValues = array_replace_recursive($shipped, [
+            'demo' => ['enabled' => true],
+            'entitlements' => ['grantees' => null],
+            'roles' => ['grants' => ['member' => [self::class => []]]],
+            'teams' => ['model' => false],
+        ]);
+
+        $this->assertTrue(app(AcceptanceGate::class)->accepts($hostValues, $schema));
+
+        config(['beam.accounts.teams.model' => false]);
+        $this->assertNull(app(BeamAccountsManager::class)->teamModel());
+    }
+
+    public function test_callable_scope_values_are_read_as_class_markers(): void
+    {
+        $resolver = static fn (): ?object => null;
+        $userScope = static fn ($query, $user) => $query;
+        $tokenScope = static fn ($query, $user) => $query;
+        config([
+            'beam.accounts.teams.resolver' => $resolver,
+            'beam.accounts.users.scope' => $userScope,
+            'beam.accounts.tokens.scope' => $tokenScope,
+        ]);
+
+        $registered = app(ConfigSectionRegistry::class)->get('beam.accounts');
+        $row = app(ConfigSectionReader::class)->read($registered);
+        $values = collect($row->keys)->keyBy('pointer');
+
+        $this->assertSame(['$object' => $resolver::class], $values['/teams/resolver']->value);
+        $this->assertSame(['$object' => $userScope::class], $values['/users/scope']->value);
+        $this->assertSame(['$object' => $tokenScope::class], $values['/tokens/scope']->value);
+    }
+
     public function test_read_redacts_the_demo_password_without_changing_runtime_config(): void
     {
         $fake = 'FAKE-accounts-password-for-redaction-test';
@@ -79,6 +117,6 @@ class ConfigSectionTest extends TestCase
         $this->assertNotNull($secretKey);
         $this->assertTrue($secretKey->secret);
         $this->assertNull($secretKey->value);
-        $this->assertSame($fake, config('beam.accounts.demo.password')); 
+        $this->assertSame($fake, config('beam.accounts.demo.password'));
     }
 }

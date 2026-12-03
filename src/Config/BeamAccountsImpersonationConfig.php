@@ -15,7 +15,7 @@ class BeamAccountsImpersonationConfig extends Data
     public function __construct(
         #[Title('Table'), Description('The table backing ImpersonationEvent. Null ⇒ `beam_impersonation_events` via the beam table-prefix seam.'), ConfigKey]
         public mixed $table,
-        #[Title('Ability'), Description('There is NO `staff_ability` key here, and that is deliberate. "This account is STAFF" — the fact UserPolicy uses to refuse impersonating a peer operator — is `entitlement:os.operate`, hardcoded in the policy.'), ConfigKey]
+        #[Title('Ability'), Description('The ability gating the ACTOR on impersonate: may this principal impersonate anyone? The SUBJECT-side rule (not yourself, never another staff account) is UserPolicy and is not configurable. audiostud gates on its own bypass-marquee; the estate default is the operator entitlement.'), ConfigKey]
         public string $ability,
     ) {
     }
