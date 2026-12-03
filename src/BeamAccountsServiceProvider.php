@@ -47,6 +47,8 @@ use Splicewire\Beam\Accounts\Oidc\IdentityTokenMinter;
 use Splicewire\Beam\Accounts\Oidc\SigningKey;
 use Splicewire\Beam\Accounts\Support\IdentityAccountShellProvider;
 use Splicewire\Beam\Accounts\Teams\TeamProvisioner;
+use Splicewire\Beam\Config\ConfigSectionRegistry;
+use Splicewire\Beam\Accounts\Config\BeamAccountsSection;
 use Splicewire\Beam\Doctor\BeamDoctorManifest;
 use Splicewire\Beam\Entitlements\EntitlementKeyUniverse;
 use Splicewire\Beam\Flows\FlowCatalog;
@@ -361,6 +363,14 @@ class BeamAccountsServiceProvider extends PackageServiceProvider implements Chai
      */
     public function packageRegistered(): void
     {
+        $this->callAfterResolving(ConfigSectionRegistry::class, static function (ConfigSectionRegistry $sections): void {
+            $sections->section(
+                BeamAccountsSection::class,
+                owner: 'splicewire/laravel-beam-accounts',
+                packageFile: dirname(__DIR__).'/config/beam/accounts.php',
+            );
+        });
+
         // ux-walkthrough UX-11 (IA-5): where a seated user lands. A host whose tenant is named by its URL binds its own.
         $this->app->bindIf(Contracts\LandingSeats::class, Support\TeamLandingSeats::class);
 

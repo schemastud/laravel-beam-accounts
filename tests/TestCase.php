@@ -10,6 +10,7 @@ use Laravel\Fortify\FortifyServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Rushing\PermissionCascade\PermissionCascadeServiceProvider;
 use Rushing\Popcorn\Laravel\PopcornServiceProvider;
+use Schemastud\DataSchemas\LaravelDataSchemasServiceProvider;
 use Spatie\LaravelData\LaravelDataServiceProvider;
 use Spatie\LaravelData\Mappers\CamelCaseMapper;
 use Spatie\Permission\PermissionServiceProvider;
@@ -69,6 +70,8 @@ abstract class TestCase extends Orchestra
             // Its absence went unnoticed because no test exercised an injected input DTO — the
             // Api\V1\ProfileController has taken one since HTTP-07 with no coverage behind it.
             LaravelDataServiceProvider::class,
+            // Testbench does not auto-discover package providers; config-section acceptance and reads use the schema generator.
+            LaravelDataSchemasServiceProvider::class,
             // spatie/laravel-sluggable, for `Team`'s HasSlug (beam-facade 159). Testbench does not
             // auto-discover, and that package's provider registers the `actions.generate_slug` map
             // HasSlug resolves through — without it every Team::create() dies "No action class is

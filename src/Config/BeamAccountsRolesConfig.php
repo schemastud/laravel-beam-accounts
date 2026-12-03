@@ -1,0 +1,24 @@
+<?php
+
+namespace Splicewire\Beam\Accounts\Config;
+
+use Schemastud\DataSchemas\Attributes\Description;
+use Schemastud\DataSchemas\Attributes\Title;
+use Schemastud\DataSchemas\Attributes\MapValues;
+use Spatie\LaravelData\Data;
+use Splicewire\Beam\Config\Attributes\ConfigKey;
+
+/**
+ * `beam.accounts /roles` (generated with {@see BeamAccountsSection}).
+ */
+class BeamAccountsRolesConfig extends Data
+{
+    public function __construct(
+        #[Title('Abilities'), Description('Ability lists assigned to the built-in team roles.'), ConfigKey]
+        public BeamAccountsRolesAbilitiesConfig $abilities,
+        /** @var array<string, array<string, list<string>>> */
+        #[Title('Grants'), Description('Explicit permissions for roles on models whose policies require grants by name; map role names to model classes and their ability lists.'), ConfigKey, MapValues('object')]
+        public array $grants,
+    ) {
+    }
+}

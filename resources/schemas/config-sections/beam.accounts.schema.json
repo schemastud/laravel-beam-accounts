@@ -1,0 +1,979 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "config-sections/beam.accounts",
+    "title": "Beam accounts",
+    "description": "Authentication, account access, teams, API tokens and operator account settings.",
+    "type": "object",
+    "properties": {
+        "guard": {
+            "type": "string",
+            "title": "Guard",
+            "description": "The session guard the account surface runs on. Satellites are session/cookie consumer apps — the token 'api' guard is a separate, opt-in door (issue 07).",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "user_model": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "title": "User model",
+            "description": "The Authenticatable model registrations create and the profile surface edits. null falls back to the default auth provider model.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "tenant_user_model": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "title": "Tenant user model",
+            "description": "The tenant-side (per-tenant replica) user model the central User syncs into, as a SyncMaster. The base User names it via config rather than importing a host class, so beam-accounts stays host-agnostic (ADR-0138).",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "register_routes": {
+            "type": [
+                "string",
+                "boolean"
+            ],
+            "title": "Register routes",
+            "description": "Register the package's settings routes (profile/security). Turn off if the host wants to wire the macro itself.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace",
+                "env": "ACCOUNT_REGISTER_ROUTES"
+            }
+        },
+        "central_migration_fallback": {
+            "type": "boolean",
+            "title": "Central migration fallback",
+            "description": "Register published teams/ and tenant/ migrations on the central connection when beam-tenancy is absent. Hosts with their own tenancy migration routing set false; shared/ paths and stub publishing are unaffected. Default preserves single-host use.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "publish_auth_migrations": {
+            "type": [
+                "string",
+                "boolean"
+            ],
+            "title": "Publish auth migrations",
+            "description": "Gate what configurePackage() declares via ->hasMigrations(). These control PUBLISH (vendor:publish / splicewire:beam:install) — copying a .stub onto the host's disk — and never runtime registration, which publish-only stubs do not do regardless of these flags.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace",
+                "env": "ACCOUNT_PUBLISH_AUTH_MIGRATIONS"
+            }
+        },
+        "publish_migrations": {
+            "type": [
+                "string",
+                "boolean"
+            ],
+            "title": "Publish migrations",
+            "description": "Controls publishing the package migration stubs to the host project.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace",
+                "env": "ACCOUNT_PUBLISH_MIGRATIONS"
+            }
+        },
+        "register_auth_migrations": {
+            "type": [
+                "string",
+                "boolean"
+            ],
+            "title": "Legacy register auth migrations",
+            "description": "Deprecated compatibility key read by the migration publishing gate; use publish_auth_migrations.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "register_migrations": {
+            "type": [
+                "string",
+                "boolean"
+            ],
+            "title": "Legacy register migrations",
+            "description": "Deprecated compatibility key read by the migration publishing gate; use publish_migrations.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "bootstrap_fortify": {
+            "type": [
+                "string",
+                "boolean"
+            ],
+            "title": "Bootstrap Fortify",
+            "description": "Registers Fortify authentication actions and rate limiters. Disable this when the host provides its own authentication stack.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace",
+                "env": "ACCOUNT_BOOTSTRAP_FORTIFY"
+            }
+        },
+        "doors": {
+            "$ref": "#/$defs/BeamAccountsDoorsConfig",
+            "title": "Doors",
+            "description": "Who may become a user here (purchase-walkthrough M10, rule BUY-9), declared ONCE. `Doors\\AccountDoors` decides every door from it and is the only central User create. Fortify's registration feature follows `registration` (a closed door mounts no route).",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "password_reset_url": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "title": "Password reset URL",
+            "description": "Where the reset-link email points, carrying the broker token + email in the query string. A host that resets in an SPA declares its page here (e.g. the flagship's `/ui/reset-password`). Unset → the named `password.reset` page (Fortify's), else `/reset-password` on the app URL.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace",
+                "env": "PASSWORD_RESET_URL"
+            }
+        },
+        "routes": {
+            "$ref": "#/$defs/BeamAccountsRoutesConfig",
+            "title": "Routes",
+            "description": "Prefix + route middleware for the settings surface.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "api_root": {
+            "type": "string",
+            "title": "API root",
+            "description": "The URI root the account-tier REST survivors mount under — tokens (reveal-once mint + lifecycle), members (role change + remove), invitations (send/resend/revoke).",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace",
+                "env": "ACCOUNT_API_ROOT"
+            }
+        },
+        "personal_team_name": {
+            "type": "string",
+            "title": "Personal team name",
+            "description": "Name given to the personal team provisioned on registration. {name} is the user's name.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "permissions": {
+            "$ref": "#/$defs/BeamAccountsPermissionsConfig",
+            "title": "Permissions",
+            "description": "The permission schema this host is committed to — the declared half of a pairing this package ships both sides of and binds NEITHER.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "demo": {
+            "$ref": "#/$defs/BeamAccountsDemoConfig",
+            "title": "Demo",
+            "description": "Demo account behavior, signed login links and the credentials used by the demo seeder.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "impersonation": {
+            "$ref": "#/$defs/BeamAccountsImpersonationConfig",
+            "title": "Impersonation",
+            "description": "Operator impersonation (particle-identity-resources ticket 03) — the audited \"act as this customer\" power, distinct from the demo login-as above.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "api": {
+            "$ref": "#/$defs/BeamAccountsApiConfig",
+            "title": "API",
+            "description": "The \"proprietary API layer\" seam — a satellite's second door, for exposing its own token-authenticated API to its own end-users/mobile clients. Prepared but NOT provisioned: default-off, wired to no consumer, no endpoints.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "keys": {
+            "$ref": "#/$defs/BeamAccountsKeysConfig",
+            "title": "Keys",
+            "description": "The per-host KEY-MANAGEMENT seam. beam operates separately from splicewire, so a beam site manages keys only for ITSELF — each site owns its own keys, there is no central token store and no cross-host reach.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "oidc": {
+            "$ref": "#/$defs/BeamAccountsOidcConfig",
+            "title": "OIDC",
+            "description": "The per-host OIDC-ISSUER seam (tenant-database-upsell ticket 16): tower proves its own identity to any OIDC-federation-capable consumer (GCP Workload Identity Federation, most immediately) via a self-hosted JWKS + short-lived self-signed JWTs, never a static secret.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "entitlements": {
+            "$ref": "#/$defs/BeamAccountsEntitlementsConfig",
+            "title": "Entitlements",
+            "description": "Declarative named ENTITLEMENT BUNDLES (Frame OS ticket 09, ADR-0013 §3/§5). A bundle is a named Set<entitlementKey> — the reusable product-facing unit a plan maps to.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "teams": {
+            "$ref": "#/$defs/BeamAccountsTeamsConfig",
+            "title": "Teams",
+            "description": "The team-admin resources (Members / Invitations) scope to the acting request's team. The domain-neutral default is the current user's current-or-personal team; a host whose \"active team\" is a different notion (e.g.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "roles": {
+            "$ref": "#/$defs/BeamAccountsRolesConfig",
+            "title": "Roles",
+            "description": "What each team role may DO to a cascade-policed model — the permission rows `Authorization\\RolePermissions` writes and attaches whenever a team-scoped spatie role is created ({@see \\Splicewire\\Beam\\Accounts\\Teams\\TeamProvisioner::syncSpatieRole()}).",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "tokens": {
+            "$ref": "#/$defs/BeamAccountsTokensConfig",
+            "title": "Tokens",
+            "description": "The API-tokens resource. `model` is the PAT model the list/revoke reads (a host with a bespoke PAT — its own connection, a uuid key — binds its class; null = the package's own model).",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "invitations": {
+            "$ref": "#/$defs/BeamAccountsInvitationsConfig",
+            "title": "Invitations",
+            "description": "The invitations resource. `connection` is the seam that lets the one packaged `Invitation` serve a TENANTED host as well as a single-database one, and it is why `splicewire/laravel-beam-tenancy` no longer forks a `TenantInvitation`/`tenant_invitations` pair of its own.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "users": {
+            "$ref": "#/$defs/BeamAccountsUsersConfig",
+            "title": "Users",
+            "description": "The users resource — the identity roster. `scope` is the load-bearing row-level isolation on the widest shared table in the package: an `(Builder, ?Authenticatable): Builder` callable applied to BOTH the list and the per-record read, so the two can never disagree.",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        },
+        "operator_shell": {
+            "$ref": "#/$defs/BeamAccountsOperatorShellConfig",
+            "title": "Operator shell",
+            "description": "The package's `/operator` home (`operator.home`): the user, team and pending-invitation counts, and links to the operator pages this host mounts. `enabled` false leaves `/operator` entirely to the host (so does a host route already named `operator.home`).",
+            "x-beam-config": {
+                "ceiling": "host",
+                "effect": "deploy",
+                "secret": false,
+                "merge": "replace"
+            }
+        }
+    },
+    "required": [
+        "guard",
+        "register_routes",
+        "central_migration_fallback",
+        "publish_auth_migrations",
+        "publish_migrations",
+        "bootstrap_fortify",
+        "doors",
+        "routes",
+        "api_root",
+        "personal_team_name",
+        "permissions",
+        "demo",
+        "impersonation",
+        "api",
+        "keys",
+        "oidc",
+        "entitlements",
+        "teams",
+        "roles",
+        "tokens",
+        "invitations",
+        "users",
+        "operator_shell"
+    ],
+    "$defs": {
+        "BeamAccountsDoorsOauthConfig": {
+            "type": "object",
+            "title": "BeamAccountsDoorsOauthConfig",
+            "properties": {
+                "providers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Providers",
+                    "description": "OAuth provider names enabled for account sign-in."
+                },
+                "create": {
+                    "type": "string",
+                    "title": "Create",
+                    "description": "Policy that decides whether OAuth sign-in can create an account."
+                },
+                "domains": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Domains",
+                    "description": "Email domains allowed to create accounts through OAuth."
+                },
+                "sign_in": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Sign in",
+                    "description": "Where a refused or failed OAuth sign-in returns (with `?error=`). Null: the named `login` route."
+                }
+            },
+            "required": [
+                "providers",
+                "create",
+                "domains",
+                "sign_in"
+            ]
+        },
+        "BeamAccountsDoorsConfig": {
+            "type": "object",
+            "title": "BeamAccountsDoorsConfig",
+            "properties": {
+                "registration": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Registration",
+                    "description": "Undeclared (null): the host's own Fortify feature list stands, and the package's registration action admits nobody. Declare 'open' or 'closed' (ACCOUNT_REGISTRATION) to let the policy set Fortify's registration feature."
+                },
+                "oauth": {
+                    "$ref": "#/$defs/BeamAccountsDoorsOauthConfig",
+                    "title": "OAuth",
+                    "description": "Controls OAuth account sign-in and account creation."
+                },
+                "operator": {
+                    "type": "boolean",
+                    "title": "Operator",
+                    "description": "Allows an operator to create accounts through the operator door."
+                },
+                "service_addresses": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Service addresses",
+                    "description": "Addresses reserved for the service door (launch 289): a machine identity a host provisions through Door::Service. Every other door refuses them, so no person registers, signs up or is invited as one."
+                }
+            },
+            "required": [
+                "registration",
+                "oauth",
+                "operator",
+                "service_addresses"
+            ]
+        },
+        "BeamAccountsRoutesConfig": {
+            "type": "object",
+            "title": "BeamAccountsRoutesConfig",
+            "properties": {
+                "prefix": {
+                    "type": "string",
+                    "title": "Prefix",
+                    "description": "URL prefix for the account settings routes."
+                },
+                "middleware": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Middleware",
+                    "description": "Middleware applied to the account settings routes."
+                }
+            },
+            "required": [
+                "prefix",
+                "middleware"
+            ]
+        },
+        "BeamAccountsPermissionsConfig": {
+            "type": "object",
+            "title": "BeamAccountsPermissionsConfig",
+            "properties": {
+                "key_type": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Key type",
+                    "description": "Permission key type used by the account authorization schema."
+                }
+            },
+            "required": [
+                "key_type"
+            ]
+        },
+        "BeamAccountsDemoConfig": {
+            "type": "object",
+            "title": "BeamAccountsDemoConfig",
+            "properties": {
+                "enabled": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Enabled",
+                    "description": "Master switch. null (default) = on in every non-production environment, off in production. Set true to allow in a preview deploy — there the login-as links must be signed (the artisan command mints them), so it opens no hole."
+                },
+                "login_links": {
+                    "type": [
+                        "string",
+                        "boolean"
+                    ],
+                    "title": "Login links",
+                    "description": "DEMO MODE — may this host publish signed login-as links into a page a guest can load? Ships FALSE, and is the one key a host flips to get one-click demo sign-in on its login screen (beam-facade ticket 172)."
+                },
+                "user_picker": {
+                    "type": [
+                        "string",
+                        "boolean"
+                    ],
+                    "title": "User picker",
+                    "description": "LOG IN AS ANY USER — may the login page offer a typeahead over EVERY user in the system, each result a signed login-as link (owner-review-20261026 ticket 01, S1)? The widest demo door the package has: a guest types a name and becomes that user, demo subject or not."
+                },
+                "login_link_minutes": {
+                    "type": [
+                        "string",
+                        "integer"
+                    ],
+                    "title": "Login link minutes",
+                    "description": "Lifetime in minutes for signed demo login links; rotating APP_KEY invalidates all outstanding links."
+                },
+                "seed_users": {
+                    "type": [
+                        "string",
+                        "boolean",
+                        "null"
+                    ],
+                    "title": "Seed users",
+                    "description": "The DemoTeamSeeder's seed step is a `demo` step: which environment runs it is the Seeding Scenario's choice (config/beam/seed.php, seeding-scenarios 01). `local` includes demo; every environment without a scenario of its name gets `baseline`, which does not."
+                },
+                "password": {
+                    "type": "string",
+                    "title": "Password",
+                    "description": "Deterministic credentials the DemoTeamSeeder provisions and login-as targets."
+                },
+                "email_domain": {
+                    "type": "string",
+                    "title": "Email domain",
+                    "description": "Email domain used for demo accounts created by the demo seeder."
+                }
+            },
+            "required": [
+                "enabled",
+                "login_links",
+                "user_picker",
+                "login_link_minutes",
+                "seed_users",
+                "password",
+                "email_domain"
+            ]
+        },
+        "BeamAccountsImpersonationConfig": {
+            "type": "object",
+            "title": "BeamAccountsImpersonationConfig",
+            "properties": {
+                "table": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Table",
+                    "description": "The table backing ImpersonationEvent. Null ⇒ `beam_impersonation_events` via the beam table-prefix seam."
+                },
+                "ability": {
+                    "type": "string",
+                    "title": "Ability",
+                    "description": "There is NO `staff_ability` key here, and that is deliberate. \"This account is STAFF\" — the fact UserPolicy uses to refuse impersonating a peer operator — is `entitlement:os.operate`, hardcoded in the policy."
+                }
+            },
+            "required": [
+                "table",
+                "ability"
+            ]
+        },
+        "BeamAccountsApiConfig": {
+            "type": "object",
+            "title": "BeamAccountsApiConfig",
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "title": "Enabled",
+                    "description": "Enables authentication through the account API."
+                },
+                "guard": {
+                    "type": "string",
+                    "title": "Guard",
+                    "description": "Authentication guard used by the account API."
+                },
+                "driver": {
+                    "type": "string",
+                    "title": "Driver",
+                    "description": "Token driver used to authenticate account API requests."
+                },
+                "provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Provider",
+                    "description": "null falls back to the same provider as the web guard."
+                },
+                "scope_enforcement": {
+                    "type": "boolean",
+                    "title": "Scope enforcement",
+                    "description": "When enabled, each API token is limited to the intersection of its granted abilities and the effective permissions of the current user."
+                }
+            },
+            "required": [
+                "enabled",
+                "guard",
+                "driver",
+                "provider",
+                "scope_enforcement"
+            ]
+        },
+        "BeamAccountsKeysConfig": {
+            "type": "object",
+            "title": "BeamAccountsKeysConfig",
+            "properties": {
+                "enabled": {
+                    "type": [
+                        "string",
+                        "boolean"
+                    ],
+                    "title": "Enabled",
+                    "description": "Enables personal access token key management."
+                },
+                "table": {
+                    "type": "string",
+                    "title": "Table",
+                    "description": "Database table used for personal access tokens."
+                }
+            },
+            "required": [
+                "enabled",
+                "table"
+            ]
+        },
+        "BeamAccountsOidcConfig": {
+            "type": "object",
+            "title": "BeamAccountsOidcConfig",
+            "properties": {
+                "enabled": {
+                    "type": [
+                        "string",
+                        "boolean"
+                    ],
+                    "title": "Enabled",
+                    "description": "Enables the OpenID Connect issuer endpoints."
+                },
+                "issuer": {
+                    "type": "string",
+                    "title": "Issuer",
+                    "description": "Tower's issuer URL — must be the real, publicly-reachable HTTPS origin a federation consumer's own outbound fetch of `{issuer}/.well-known/openid-configuration` resolves against. Defaults to APP_URL; override only if the issuer must differ (e.g. a dedicated subdomain)."
+                },
+                "signing_key_path": {
+                    "type": "string",
+                    "title": "Signing key path",
+                    "description": "Where the RSA signing keypair lives on disk. Outside the webroot and outside any publish-only stub estate — this is host-generated secret material, never shipped by the package and never checked in."
+                }
+            },
+            "required": [
+                "enabled",
+                "issuer",
+                "signing_key_path"
+            ]
+        },
+        "BeamAccountsEntitlementsConfig": {
+            "type": "object",
+            "title": "BeamAccountsEntitlementsConfig",
+            "properties": {
+                "bundles": {
+                    "anyOf": [
+                        {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "array"
+                            },
+                            "title": "Bundles",
+                            "description": "Named entitlement bundles stored by \\Splicewire\\Beam\\Accounts\\Entitlements\\BundleRegistry; each value is a list of entitlement names."
+                        },
+                        {
+                            "type": "array",
+                            "maxItems": 0
+                        }
+                    ]
+                },
+                "realm_grantable": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Realm grantable",
+                    "description": "The realm-root lookup port (Entitlements\\Contracts\\RealmGrantable) DefaultEntitlementResolver's grant cascade rides — unbound by default (null-default discipline, ADR-0009): with no realm roots to resolve, the cascade grants nothing."
+                },
+                "grantees": {
+                    "type": "string",
+                    "title": "Grantees",
+                    "description": "Selects and authorizes records whose access grants are read on behalf of a principal. The resolver trusts returned records, so a host source must exclude member-equivalent seats. Missing in an older published nested config falls back to TeamGranteeSource; explicit null opts out."
+                },
+                "plan": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Plan",
+                    "description": "tutorial-dx 04: where the principal's PLAN lives, read by the default module resolver (Entitlements\\ModuleEntitlementResolver: realm defaults ∪ bundle(plan) ∪ grants)."
+                },
+                "plan_default": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Plan default",
+                    "description": "The bundle a principal with no plan composes (null: none)."
+                },
+                "grants": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Grants",
+                    "description": "Derived grants: Entitlements\\GrantSource classes, each declaring its keys statically."
+                }
+            },
+            "required": [
+                "bundles",
+                "realm_grantable",
+                "grantees",
+                "plan",
+                "plan_default",
+                "grants"
+            ]
+        },
+        "BeamAccountsTeamsConfig": {
+            "type": "object",
+            "title": "BeamAccountsTeamsConfig",
+            "properties": {
+                "resolver": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Resolver",
+                    "description": "Resolver used to determine the current team."
+                },
+                "model": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Model",
+                    "description": "Team model used by the account package."
+                },
+                "pages": {
+                    "type": "boolean",
+                    "title": "Pages",
+                    "description": "Enables package-provided team pages."
+                }
+            },
+            "required": [
+                "resolver",
+                "model",
+                "pages"
+            ]
+        },
+        "BeamAccountsRolesAbilitiesConfig": {
+            "type": "object",
+            "title": "BeamAccountsRolesAbilitiesConfig",
+            "properties": {
+                "owner": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Owner",
+                    "description": "Permission-cascade abilities granted to the owner role."
+                },
+                "admin": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Admin",
+                    "description": "Permission-cascade abilities granted to the admin role."
+                },
+                "member": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Member",
+                    "description": "Permission-cascade abilities granted to the member role."
+                }
+            },
+            "required": [
+                "owner",
+                "admin",
+                "member"
+            ]
+        },
+        "BeamAccountsRolesConfig": {
+            "type": "object",
+            "title": "BeamAccountsRolesConfig",
+            "properties": {
+                "abilities": {
+                    "$ref": "#/$defs/BeamAccountsRolesAbilitiesConfig",
+                    "title": "Abilities",
+                    "description": "Ability lists assigned to the built-in team roles."
+                },
+                "grants": {
+                    "anyOf": [
+                        {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "object"
+                            },
+                            "title": "Grants",
+                            "description": "Explicit permissions for roles on models whose policies require grants by name; map role names to model classes and their ability lists."
+                        },
+                        {
+                            "type": "array",
+                            "maxItems": 0
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "abilities",
+                "grants"
+            ]
+        },
+        "BeamAccountsTokensConfig": {
+            "type": "object",
+            "title": "BeamAccountsTokensConfig",
+            "properties": {
+                "model": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Model",
+                    "description": "Personal access token model used by account token endpoints."
+                },
+                "scope": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Scope",
+                    "description": "Constrains the permissions represented by an issued token."
+                },
+                "connection": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Connection",
+                    "description": "The connection `personal_access_tokens` lives on. null = the app default, which is the only answer a non-tenanted host can use. A tenanted host whose tokens live on the shared central database sets 'central' here."
+                },
+                "kinds": {
+                    "anyOf": [
+                        {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            },
+                            "title": "Kinds",
+                            "description": "Named token-kind classes stored by TokenKindRegistry and consumed by MachineTokenIssuer."
+                        },
+                        {
+                            "type": "array",
+                            "maxItems": 0
+                        }
+                    ]
+                },
+                "decision_name_sources": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Decision name sources",
+                    "description": "Contracts\\DecisionNameSource classes whose names join a user's permission snapshot in the widest set a token can be scoped to (Tokens\\WidestTokenScope)."
+                }
+            },
+            "required": [
+                "model",
+                "scope",
+                "connection",
+                "kinds",
+                "decision_name_sources"
+            ]
+        },
+        "BeamAccountsInvitationsConfig": {
+            "type": "object",
+            "title": "BeamAccountsInvitationsConfig",
+            "properties": {
+                "connection": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Connection",
+                    "description": "Database connection used for invitation records; null uses the application default."
+                }
+            },
+            "required": [
+                "connection"
+            ]
+        },
+        "BeamAccountsUsersConfig": {
+            "type": "object",
+            "title": "BeamAccountsUsersConfig",
+            "properties": {
+                "scope": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "title": "Scope",
+                    "description": "Restricts the user records visible to the account resource."
+                }
+            },
+            "required": [
+                "scope"
+            ]
+        },
+        "BeamAccountsOperatorShellConfig": {
+            "type": "object",
+            "title": "BeamAccountsOperatorShellConfig",
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "title": "Enabled",
+                    "description": "Enables the package operator home page."
+                },
+                "areas": {
+                    "anyOf": [
+                        {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": [
+                                    "boolean",
+                                    "string"
+                                ]
+                            },
+                            "title": "Areas",
+                            "description": "Named operator routes and their configured navigation labels."
+                        },
+                        {
+                            "type": "array",
+                            "maxItems": 0
+                        }
+                    ]
+                },
+                "developer_note": {
+                    "type": "boolean",
+                    "title": "Developer note",
+                    "description": "Shows the developer note at the bottom of the operator home page."
+                }
+            },
+            "required": [
+                "enabled",
+                "areas",
+                "developer_note"
+            ]
+        }
+    },
+    "x-beam-config-root": "beam.accounts"
+}
